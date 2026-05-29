@@ -1,0 +1,219 @@
+### Patient Tracker — API request collection
+### Works with the IntelliJ IDEA HTTP Client (or VS Code "REST Client").
+### Run requests top-to-bottom: login/register stores the JWT, later requests reuse it.
+### All traffic goes through the API gateway.
+
+@gateway = http://localhost:8080
+@adminEmail = admin@hospital.local
+@adminPassword = Admin@12345
+
+############################################################
+# AUTH
+############################################################
+
+### Register an ADMIN (first run only — returns 409 if it already exists)
+POST {{gateway}}/api/auth/register
+Content-Type: application/json
+
+{
+  "email": "{{adminEmail}}",
+  "password": "{{adminPassword}}",
+  "role": "ADMIN"
+}
+
+> {% client.global.set("accessToken", response.body.accessToken);
+     client.global.set("refreshToken", response.body.refreshToken); %}
+
+### Login (captures the access + refresh tokens into globals)
+POST {{gateway}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "{{adminEmail}}",
+  "password": "{{adminPassword}}"
+}
+
+> {% client.global.set("accessToken", response.body.accessToken);
+     client.global.set("refreshToken", response.body.refreshToken); %}
+
+### Who am I
+GET {{gateway}}/api/users/me
+Authorization: Bearer {{accessToken}}
+
+### Refresh the access token (rotates the refresh token)
+POST {{gateway}}/api/auth/refresh
+Content-Type: application/json
+
+{
+  "refreshToken": "{{refreshToken}}"
+}
+
+> {% client.global.set("accessToken", response.body.accessToken);
+     client.global.set("refreshToken", response.body.refreshToken); %}
+
+############################################################
+# DOCTORS  (create/update require ADMIN)
+############################################################
+
+### Create a doctor
+POST {{gateway}}/api/doctors
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "name": "Dr. Asha Menon",
+  "speciality": "Cardiology",
+  "hospital": "City General",
+  "address": "12 MG Road, Bengaluru",
+  "phone": "+91-90000-11111",
+  "gender": "FEMALE"
+}
+
+> {% client.global.set("doctorId", response.body.id); %}
+
+### Approve the doctor (ADMIN)
+PATCH {{gateway}}/api/admin/doctors/{{doctorId}}/approve
+Authorization: Bearer {{accessToken}}
+
+### List approved doctors
+GET {{gateway}}/api/doctors/approved
+Authorization: Bearer {{accessToken}}
+
+### Search doctors (paged)
+GET {{gateway}}/api/doctors/search?speciality=Cardiology&approvedOnly=true&page=0&size=20
+Authorization: Bearer {{accessToken}}
+
+############################################################
+# PATIENTS  (create/update require ADMIN)
+############################################################
+
+### Create a patient
+POST {{gateway}}/api/patients
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "name": "Ramesh Iyer",
+  "dateOfBirth": "1978-03-14",
+  "address": "21 Lake View, Bengaluru",
+  "phone": "+91-98800-11111",
+  "gender": "MALE"
+}
+
+> {% client.global.set("patientId", response.body.id); %}
+
+### List patients (ADMIN or DOCTOR)
+GET {{gateway}}/api/patients
+Authorization: Bearer {{accessToken}}
+
+### List patients (paged)
+GET {{gateway}}/api/patients/paged?page=0&size=10&sort=name,asc
+Authorization: Bearer {{accessToken}}
+
+############################################################
+# MEDICAL CASES  (create/update require ADMIN or DOCTOR)
+############################################################
+
+### Create a case
+POST {{gateway}}/api/cases
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "patientId": {{patientId}},
+  "doctorId": {{doctorId}},
+  "title": "Hypertension follow-up",
+  "diagnosis": "Stage 1 hypertension",
+  "symptoms": "Headaches, elevated BP",
+  "medicines": "Amlodipine 5mg OD"
+}
+
+> {% client.global.set("caseId", response.body.id); %}
+
+### Update case status
+PATCH {{gateway}}/api/cases/{{caseId}}/status
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "status": "CLOSED"
+}
+
+### Case change history
+GET {{gateway}}/api/cases/{{caseId}}/history
+Authorization: Bearer {{accessToken}}
+
+### Cases for a patient
+GET {{gateway}}/api/cases/patient/{{patientId}}
+Authorization: Bearer {{accessToken}}
+
+############################################################
+# APPOINTMENTS  (booking allowed for ADMIN/DOCTOR/PATIENT)
+# Publishes a Kafka event -> notification-service emails.
+############################################################
+
+### Book an appointment (adjust apptTime to a future date/time)
+POST {{gateway}}/api/appointments
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+
+{
+  "caseId": {{caseId}},
+  "patientId": {{patientId}},
+  "doctorId": {{doctorId}},
+  "apptTime": "2026-06-15T10:30:00"
+}
+
+> {% client.global.set("appointmentId", response.body.id); %}
+
+### Appointments for a doctor
+GET {{gateway}}/api/appointments/doctor/{{doctorId}}
+Authorization: Bearer {{accessToken}}
+
+### Complete an appointment (ADMIN/DOCTOR)
+PATCH {{gateway}}/api/appointments/{{appointmentId}}/complete
+Authorization: Bearer {{accessToken}}
+
+### Cancel an appointment
+PATCH {{gateway}}/api/appointments/{{appointmentId}}/cancel
+Authorization: Bearer {{accessToken}}
+
+############################################################
+# DOCTOR AVAILABILITY  (POST requires DOCTOR role)
+# Log in as a DOCTOR user first, then capture its token.
+############################################################
+
+### Login as a doctor user (created by seed.ps1)
+POST {{gateway}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "asha.menon@hospital.local",
+  "password": "Doctor@12345"
+}
+
+> {% client.global.set("doctorToken", response.body.accessToken); %}
+
+### Post availability (DOCTOR)
+POST {{gateway}}/api/doctor-availability
+Authorization: Bearer {{doctorToken}}
+Content-Type: application/json
+
+{
+  "doctorId": {{doctorId}},
+  "dayOfWeek": "MONDAY",
+  "startTime": "09:00:00",
+  "endTime": "12:00:00"
+}
+
+### View a doctor's availability
+GET {{gateway}}/api/doctor-availability/doctor/{{doctorId}}
+Authorization: Bearer {{accessToken}}
+
+############################################################
+# LOGOUT  (blacklists the current access token in Redis)
+############################################################
+
+### Logout
+POST {{gateway}}/api/auth/logout
+Authorization: Bearer {{accessToken}}
