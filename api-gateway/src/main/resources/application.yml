@@ -1,0 +1,130 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: api-gateway
+  data:
+    redis:
+      host: ${SPRING_REDIS_HOST:localhost}
+      port: 6379
+  cloud:
+    gateway:
+      discovery:
+        locator:
+          enabled: true
+          lower-case-service-id: true
+      routes:
+        - id: auth-service
+          uri: lb://auth-service
+          predicates:
+            - Path=/api/auth/**, /api/users/**
+          filters:
+            - name: RequestRateLimiter
+              args:
+                redis-rate-limiter.replenishRate: 20
+                redis-rate-limiter.burstCapacity: 40
+                key-resolver: "#{@ipKeyResolver}"
+
+        - id: patient-service
+          uri: lb://patient-service
+          predicates:
+            - Path=/api/patients/**, /api/admin/patients/**
+
+        - id: doctor-service
+          uri: lb://doctor-service
+          predicates:
+            - Path=/api/doctors/**, /api/doctor-availability/**, /api/admin/doctors/**
+
+        - id: case-service
+          uri: lb://case-service
+          predicates:
+            - Path=/api/cases/**
+
+        - id: appointment-service
+          uri: lb://appointment-service
+          predicates:
+            - Path=/api/appointments/**
+
+        - id: notification-health
+          uri: lb://notification-service
+          predicates:
+            - Path=/api/notifications/**
+
+        # --- OpenAPI doc aggregation (one route per service) ---
+        - id: auth-service-docs
+          uri: lb://auth-service
+          predicates:
+            - Path=/aggregate/auth-service/v3/api-docs
+          filters:
+            - RewritePath=/aggregate/auth-service/v3/api-docs, /v3/api-docs
+        - id: patient-service-docs
+          uri: lb://patient-service
+          predicates:
+            - Path=/aggregate/patient-service/v3/api-docs
+          filters:
+            - RewritePath=/aggregate/patient-service/v3/api-docs, /v3/api-docs
+        - id: doctor-service-docs
+          uri: lb://doctor-service
+          predicates:
+            - Path=/aggregate/doctor-service/v3/api-docs
+          filters:
+            - RewritePath=/aggregate/doctor-service/v3/api-docs, /v3/api-docs
+        - id: case-service-docs
+          uri: lb://case-service
+          predicates:
+            - Path=/aggregate/case-service/v3/api-docs
+          filters:
+            - RewritePath=/aggregate/case-service/v3/api-docs, /v3/api-docs
+        - id: appointment-service-docs
+          uri: lb://appointment-service
+          predicates:
+            - Path=/aggregate/appointment-service/v3/api-docs
+          filters:
+            - RewritePath=/aggregate/appointment-service/v3/api-docs, /v3/api-docs
+
+      globalcors:
+        cors-configurations:
+          '[/**]':
+            allowedOrigins:
+              - "http://localhost:5173"
+              - "http://localhost:3000"
+            allowedMethods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"]
+            allowedHeaders: ["*"]
+            allowCredentials: true
+
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_CLIENT_SERVICE_URL_DEFAULTZONE:http://localhost:8761/eureka/}
+  instance:
+    prefer-ip-address: true
+
+app:
+  jwt:
+    secret: ${APP_JWT_SECRET:bjskcskmll123445-bkcsnncllanl11445abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ!!}
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+    urls:
+      - name: auth-service
+        url: /aggregate/auth-service/v3/api-docs
+      - name: patient-service
+        url: /aggregate/patient-service/v3/api-docs
+      - name: doctor-service
+        url: /aggregate/doctor-service/v3/api-docs
+      - name: case-service
+        url: /aggregate/case-service/v3/api-docs
+      - name: appointment-service
+        url: /aggregate/appointment-service/v3/api-docs
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,gateway
+
+logging:
+  level:
+    org.springframework.cloud.gateway: INFO

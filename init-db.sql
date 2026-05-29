@@ -1,0 +1,6 @@
+-- Database schemas for each microservice
+CREATE DATABASE IF NOT EXISTS auth_db;
+CREATE DATABASE IF NOT EXISTS patient_db;
+CREATE DATABASE IF NOT EXISTS doctor_db;
+CREATE DATABASE IF NOT EXISTS case_db;
+CREATE DATABASE IF NOT EXISTS appointment_db;
