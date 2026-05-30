@@ -5,8 +5,8 @@ system. It manages users, patients, doctors, medical cases, and appointments, wi
 event-driven notifications over Kafka and JWT-secured access through an API gateway.
 
 > **Version 2.0.0** — this is the microservices rewrite of an earlier monolith. The original
-> monolith still lives under [`src/`](src/) for reference; the deployable system is the set of
-> modules listed below.
+> monolith has been removed from the working tree (it remains in git history if ever needed);
+> the deployable system is the set of modules listed below.
 
 ---
 
@@ -81,7 +81,7 @@ Kafka UI.
 - Spring Cloud Gateway (reactive) · Netflix Eureka · Spring Security + JWT (jjwt 0.11.5)
 - Spring Data JPA · **MySQL 8** · **Flyway** migrations (`ddl-auto: validate`)
 - **Redis** (token blacklist, rate-limiter, cache) · **Apache Kafka** (async events)
-- springdoc-openapi (Swagger UI) · MapStruct · Lombok · Apache POI (Excel export, monolith)
+- springdoc-openapi (Swagger UI) · MapStruct · Lombok
 - **Docker Compose** for the full local stack · Maven multi-module build
 
 ---
@@ -108,9 +108,9 @@ Load demo data (admin, doctors, patients, cases, appointments) with the seed scr
 .\sample-data\seed.ps1
 ```
 
-> ⚠️ **MySQL is published on host port `3307`** (not the default 3306) to avoid clashing with a
+> ⚠️ **MySQL is published on host port `3308`** (not the default 3306) to avoid clashing with a
 > local MySQL install. Inside the Docker network services still use `mysql:3306`. To connect a
-> GUI client from your host, use `localhost:3307`.
+> GUI client from your host, use `localhost:3308`.
 
 Full instructions, local (non-Docker) runs, and troubleshooting are in **[RUNNING.md](RUNNING.md)**.
 

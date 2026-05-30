@@ -21,18 +21,19 @@ The platform tracks the clinical workflow of a hospital:
 
 ---
 
-## 2. Why microservices (and the monolith underneath)
+## 2. Why microservices
 
-The project began as a single Spring Boot monolith — still present under [`src/`](src/) and its
-Flyway history `V1..V11`. Version 2.0.0 decomposed it along business capability boundaries so
+The project began as a single Spring Boot monolith (since removed from the working tree, but
+preserved in git history). Version 2.0.0 decomposed it along business capability boundaries so
 each concern can scale, deploy, and fail independently:
 
 - **auth** is isolated because security changes shouldn't force redeploys of clinical features.
 - **patient / doctor / case / appointment** are separate aggregates with distinct lifecycles.
 - **notification** is purely reactive and stateless — it scales on event volume, not requests.
 
-The monolith remains a useful reference for the original domain logic (e.g. Excel export,
-the richer scheduler), but the **deployable system is the eight modules** in the root `pom.xml`.
+The **deployable system is the eight modules** listed in the root `pom.xml`. A few monolith-only
+features (Excel export, SMS notifications, the data seeder) were not carried over and live only
+in history.
 
 ---
 
@@ -225,7 +226,7 @@ analytics) without touching the appointment service.
 
 - Every service reads its dependencies from environment variables with localhost defaults, so
   the same jar runs locally or in Docker. The compose file supplies the in-network values
-  (`mysql:3306`, `redis`, `kafka:29092`, `service-registry:8761`).
+  (`mysql:3308`, `redis`, `kafka:29092`, `service-registry:8761`).
 - The **JWT signing secret** is shared by auth-service and the gateway via `APP_JWT_SECRET` —
   both must agree for signature validation to work. The default in the repo is for local dev
   only; supply a real secret in any shared environment.
