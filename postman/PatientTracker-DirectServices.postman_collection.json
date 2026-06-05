@@ -1,0 +1,154 @@
+{
+  "info": {
+    "_postman_id": "b1f0a7c2-1a2b-4c3d-9e10-1a2b3c4d5e02",
+    "name": "Patient Tracker — Direct Services (Debug)",
+    "description": "Talks to each service on its own port, bypassing the API gateway. Use this for debugging a single service, checking health/discovery, or reaching Swagger.\n\nIMPORTANT: downstream business services (patient/doctor/case/appointment) do NOT validate JWTs — they trust the identity headers the gateway normally injects. So direct calls here send **X-User-Email** and **X-User-Role** headers manually instead of a Bearer token. In production these ports should not be publicly reachable; this collection is for local debugging only.\n\nPorts: registry 8761, gateway 8080, auth 8081, patient 8082, doctor 8083, case 8084, appointment 8085, notification 8086.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "registryUrl", "value": "http://localhost:8761" },
+    { "key": "gatewayUrl", "value": "http://localhost:8080" },
+    { "key": "authUrl", "value": "http://localhost:8081" },
+    { "key": "patientUrl", "value": "http://localhost:8082" },
+    { "key": "doctorUrl", "value": "http://localhost:8083" },
+    { "key": "caseUrl", "value": "http://localhost:8084" },
+    { "key": "appointmentUrl", "value": "http://localhost:8085" },
+    { "key": "notificationUrl", "value": "http://localhost:8086" },
+    { "key": "userEmail", "value": "admin@hospital.local" },
+    { "key": "userRole", "value": "ADMIN" }
+  ],
+  "item": [
+    {
+      "name": "Infrastructure",
+      "item": [
+        {
+          "name": "Eureka — Dashboard",
+          "request": { "method": "GET", "header": [], "url": { "raw": "{{registryUrl}}/", "host": ["{{registryUrl}}"], "path": [""] } }
+        },
+        {
+          "name": "Eureka — Registered Apps (JSON)",
+          "request": { "method": "GET", "header": [{ "key": "Accept", "value": "application/json" }], "url": { "raw": "{{registryUrl}}/eureka/apps", "host": ["{{registryUrl}}"], "path": ["eureka","apps"] } }
+        },
+        {
+          "name": "Eureka — Health",
+          "request": { "method": "GET", "header": [], "url": { "raw": "{{registryUrl}}/actuator/health", "host": ["{{registryUrl}}"], "path": ["actuator","health"] } }
+        },
+        {
+          "name": "Gateway — Health",
+          "request": { "method": "GET", "header": [], "url": { "raw": "{{gatewayUrl}}/actuator/health", "host": ["{{gatewayUrl}}"], "path": ["actuator","health"] } }
+        },
+        {
+          "name": "Gateway — Routes",
+          "request": { "method": "GET", "header": [], "url": { "raw": "{{gatewayUrl}}/actuator/gateway/routes", "host": ["{{gatewayUrl}}"], "path": ["actuator","gateway","routes"] } }
+        },
+        {
+          "name": "Gateway — Aggregated Swagger UI (open in browser)",
+          "request": { "method": "GET", "header": [], "url": { "raw": "{{gatewayUrl}}/swagger-ui.html", "host": ["{{gatewayUrl}}"], "path": ["swagger-ui.html"] } }
+        }
+      ]
+    },
+    {
+      "name": "auth-service (8081)",
+      "item": [
+        {
+          "name": "Health",
+          "request": { "method": "GET", "header": [], "url": { "raw": "{{authUrl}}/actuator/health", "host": ["{{authUrl}}"], "path": ["actuator","health"] } }
+        },
+        {
+          "name": "Login (direct)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\n  \"email\": \"admin@hospital.local\",\n  \"password\": \"Admin@12345\"\n}", "options": { "raw": { "language": "json" } } },
+            "url": { "raw": "{{authUrl}}/api/auth/login", "host": ["{{authUrl}}"], "path": ["api","auth","login"] }
+          }
+        },
+        {
+          "name": "OpenAPI Spec",
+          "request": { "method": "GET", "header": [], "url": { "raw": "{{authUrl}}/v3/api-docs", "host": ["{{authUrl}}"], "path": ["v3","api-docs"] } }
+        }
+      ]
+    },
+    {
+      "name": "patient-service (8082)",
+      "item": [
+        {
+          "name": "Health",
+          "request": { "method": "GET", "header": [], "url": { "raw": "{{patientUrl}}/actuator/health", "host": ["{{patientUrl}}"], "path": ["actuator","health"] } }
+        },
+        {
+          "name": "List Patients (trusted headers)",
+          "request": {
+            "method": "GET",
+            "header": [ { "key": "X-User-Email", "value": "{{userEmail}}" }, { "key": "X-User-Role", "value": "{{userRole}}" } ],
+            "url": { "raw": "{{patientUrl}}/api/patients", "host": ["{{patientUrl}}"], "path": ["api","patients"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "doctor-service (8083)",
+      "item": [
+        {
+          "name": "Health",
+          "request": { "method": "GET", "header": [], "url": { "raw": "{{doctorUrl}}/actuator/health", "host": ["{{doctorUrl}}"], "path": ["actuator","health"] } }
+        },
+        {
+          "name": "List Doctors (trusted headers)",
+          "request": {
+            "method": "GET",
+            "header": [ { "key": "X-User-Email", "value": "{{userEmail}}" }, { "key": "X-User-Role", "value": "{{userRole}}" } ],
+            "url": { "raw": "{{doctorUrl}}/api/doctors", "host": ["{{doctorUrl}}"], "path": ["api","doctors"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "case-service (8084)",
+      "item": [
+        {
+          "name": "Health",
+          "request": { "method": "GET", "header": [], "url": { "raw": "{{caseUrl}}/actuator/health", "host": ["{{caseUrl}}"], "path": ["actuator","health"] } }
+        },
+        {
+          "name": "List Cases (trusted headers)",
+          "request": {
+            "method": "GET",
+            "header": [ { "key": "X-User-Email", "value": "{{userEmail}}" }, { "key": "X-User-Role", "value": "{{userRole}}" } ],
+            "url": { "raw": "{{caseUrl}}/api/cases", "host": ["{{caseUrl}}"], "path": ["api","cases"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "appointment-service (8085)",
+      "item": [
+        {
+          "name": "Health",
+          "request": { "method": "GET", "header": [], "url": { "raw": "{{appointmentUrl}}/actuator/health", "host": ["{{appointmentUrl}}"], "path": ["actuator","health"] } }
+        },
+        {
+          "name": "List Appointments (trusted headers)",
+          "request": {
+            "method": "GET",
+            "header": [ { "key": "X-User-Email", "value": "{{userEmail}}" }, { "key": "X-User-Role", "value": "{{userRole}}" } ],
+            "url": { "raw": "{{appointmentUrl}}/api/appointments", "host": ["{{appointmentUrl}}"], "path": ["api","appointments"] }
+          }
+        }
+      ]
+    },
+    {
+      "name": "notification-service (8086)",
+      "item": [
+        {
+          "name": "Health (actuator)",
+          "request": { "method": "GET", "header": [], "url": { "raw": "{{notificationUrl}}/actuator/health", "host": ["{{notificationUrl}}"], "path": ["actuator","health"] } }
+        },
+        {
+          "name": "Service Health",
+          "request": { "method": "GET", "header": [], "url": { "raw": "{{notificationUrl}}/api/notifications/health", "host": ["{{notificationUrl}}"], "path": ["api","notifications","health"] } }
+        }
+      ]
+    }
+  ]
+}
