@@ -1,17 +1,19 @@
 package com.patienttracker.doctor.web.controller;
 
+import com.patienttracker.doctor.domain.Doctor;
 import com.patienttracker.doctor.service.DoctorService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
 import java.util.Map;
 
 /**
  * Admin-only doctor management, grouped behind one class-level {@code hasRole('ADMIN')} guard:
- * the approval workflow (approve/reject) and the delete lifecycle (soft-delete, restore,
- * hard-delete). Routed under {@code /api/admin/doctors} at the gateway.
+ * listing all (including deleted), the approval workflow (approve/reject), and the delete
+ * lifecycle (soft-delete, restore, hard-delete). Routed under {@code /api/admin/doctors}.
  */
 @RestController
 @RequestMapping("/api/admin/doctors")
@@ -20,6 +22,12 @@ import java.util.Map;
 public class AdminDoctorController {
 
     private final DoctorService service;
+
+    /** All doctors including soft-deleted ones — drives the admin manage/restore view. */
+    @GetMapping
+    public List<Doctor> findAll() {
+        return service.findAllIncludingDeleted();
+    }
 
     @PatchMapping("/{id}/approve")
     public ResponseEntity<Map<String, String>> approve(@PathVariable Long id) {

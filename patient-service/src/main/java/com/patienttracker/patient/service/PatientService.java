@@ -30,6 +30,11 @@ public class PatientService {
         return repo.findByDeletedFalse();
     }
 
+    // Admin view: every patient including soft-deleted ones, so they can be restored or purged.
+    public List<Patient> findAllIncludingDeleted() {
+        return repo.findAll();
+    }
+
     public Page<Patient> findAllPaged(Pageable pageable) {
         return repo.findByDeletedFalse(pageable);
     }

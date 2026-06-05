@@ -10,7 +10,7 @@ services:
     environment:
       MYSQL_ROOT_PASSWORD: binary777Code
     ports:
-      - "3307:3306"
+      - "3308:3306"
     volumes:
       - mysql_data:/var/lib/mysql
       - ./init-db.sql:/docker-entrypoint-initdb.d/init-db.sql
@@ -214,6 +214,30 @@ services:
         condition: service_healthy
       service-registry:
         condition: service_healthy
+
+  # ── Front-end (optional single-run) ──────────────────────────────────────
+  # By default the React UI runs as its OWN compose stack (see the UI repo:
+  #   VSCode Workspace/React Workspace/patient-tracker-microservices-ui).
+  # Uncomment the block below to bring the UI up TOGETHER with the backend in a
+  # single `docker compose up` from this folder. It builds the UI image from the
+  # UI repo and serves it on http://localhost:3000.
+  #
+  # ui:
+  #   build:
+  #     context: "../../VSCode Workspace/React Workspace/patient-tracker-microservices-ui"
+  #   image: patient-tracker-ui
+  #   container_name: pt-ui
+  #   ports:
+  #     - "3000:80"
+  #   extra_hosts:
+  #     - "host.docker.internal:host-gateway"
+  #   depends_on:
+  #     - api-gateway
+  #   restart: unless-stopped
+  #   # The UI's bundled nginx proxies /api to host.docker.internal:8080, which still
+  #   # works here because api-gateway publishes 8080 on the host. For a purely
+  #   # in-network proxy instead, change proxy_pass in the UI's nginx.conf to
+  #   # http://api-gateway:8080 and rebuild.
 
 volumes:
   mysql_data:

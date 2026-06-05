@@ -112,6 +112,12 @@ Load demo data (admin, doctors, patients, cases, appointments) with the seed scr
 > local MySQL install. Inside the Docker network services still use `mysql:3306`. To connect a
 > GUI client from your host, use `localhost:3308`.
 
+**Web UI.** A React + TypeScript + MUI front-end lives in the separate
+`patient-tracker-microservices-ui` repo. It runs as its own Docker stack on
+http://localhost:3000 (its nginx proxies `/api` to this gateway), or can be launched *together*
+with the backend via the optional single-run `ui` service in `docker-compose.yml` — see
+[RUNNING.md](RUNNING.md) → *Front-end (web UI)*.
+
 Full instructions, local (non-Docker) runs, and troubleshooting are in **[RUNNING.md](RUNNING.md)**.
 
 ---
@@ -125,8 +131,8 @@ All endpoints are reached through the gateway at `http://localhost:8080`. Authen
 |---|---|---|
 | Auth | `/api/auth` | `POST /register`, `POST /login`, `POST /refresh`, `POST /logout`, `POST /forget-password`, `POST /reset-password` |
 | Users | `/api/users` | `GET /me`, `GET /` (admin), `PUT /{id}` (admin), `POST /me/change-password`, `PATCH /me/link-profile` |
-| Patients | `/api/patients` | `GET /`, `GET /paged`, `GET /{id}`, `POST /`, `PUT /{id}` · admin: `/api/admin/patients/{id}/soft|hard|restore` |
-| Doctors | `/api/doctors` | `GET /`, `GET /approved`, `GET /search`, `POST /`, `PUT /{id}` · admin: `/api/admin/doctors/{id}/approve|reject|...` |
+| Patients | `/api/patients` | `GET /`, `GET /paged`, `GET /{id}`, `POST /`, `PUT /{id}` · admin: `GET /api/admin/patients` (all, incl. deleted), `{id}/soft`, `{id}/restore`, `{id}/hard` |
+| Doctors | `/api/doctors` | `GET /`, `GET /approved`, `GET /search`, `GET /{id}`, `POST /`, `PUT /{id}` · admin: `GET /api/admin/doctors` (all, incl. deleted), `{id}/approve`, `{id}/reject`, `{id}/soft`, `{id}/restore`, `{id}/hard` |
 | Availability | `/api/doctor-availability` | `GET /doctor/{id}`, `POST /` (doctor), `DELETE /{id}` |
 | Cases | `/api/cases` | `GET /`, `GET /{id}`, `GET /patient/{id}`, `POST /`, `PUT /{id}`, `PATCH /{id}/status`, `GET /{id}/history` |
 | Appointments | `/api/appointments` | `GET /`, `GET /patient/{id}`, `GET /doctor/{id}`, `POST /`, `PATCH /{id}/cancel`, `PATCH /{id}/complete` |
@@ -156,6 +162,10 @@ authorization decisions. Details and the rationale are in [ARCHITECTURE.md](ARCH
 | File | What's in it |
 |---|---|
 | **README.md** | This overview |
-| **[RUNNING.md](RUNNING.md)** | How to build and run (Docker + local), ports, health checks, troubleshooting |
-| **[ARCHITECTURE.md](ARCHITECTURE.md)** | Design deep-dive: request flow, auth model, data ownership, events, per-service breakdown |
-| **[sample-data/](sample-data/)** | Seed script + HTTP request collection + walkthrough of the demo dataset |
+| **[RUNNING.md](RUNNING.md)** | How to build and run (Docker + local), ports, the web UI / single-run, troubleshooting |
+| **[ARCHITECTURE.md](ARCHITECTURE.md)** | Design deep-dive (the *why*): request flow, auth model, data ownership, events |
+| **[TECHNICAL.md](TECHNICAL.md)** | Mechanics deep-dive (the *how*): component wiring, function-level flows, sequence diagrams |
+| **[SYNOPSIS.md](SYNOPSIS.md)** | Project synopsis / overview document |
+| **[sample-data/](sample-data/)** | Seed script + IntelliJ HTTP request collection + walkthrough of the demo dataset |
+| **[postman/](postman/)** | Postman collections (gateway E2E + direct-service debugging) |
+| Web UI | Separate repo `patient-tracker-microservices-ui` (React + TS + MUI) — see its own README |

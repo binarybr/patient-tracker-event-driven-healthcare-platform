@@ -168,7 +168,8 @@ services, and referential integrity across boundaries is the application's respo
 | `Appointment` | appointment | caseId, patientId, doctorId, apptTime, status, reminderSent |
 
 Soft-deletable records (`Patient`, `Doctor`) carry a `deleted` flag and have
-`soft` / `hard` / `restore` admin operations.
+`soft` / `hard` / `restore` admin operations, plus an admin `GET /api/admin/{patients|doctors}`
+that lists records *including* soft-deleted ones (the public lists hide them).
 
 ---
 

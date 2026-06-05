@@ -27,6 +27,11 @@ public class DoctorService {
 
     private final DoctorRepository repo;
 
+    // Admin view: every doctor including soft-deleted ones, so they can be restored or purged.
+    public List<Doctor> findAllIncludingDeleted() {
+        return repo.findAll();
+    }
+
     public List<Doctor> findAll() {
         return repo.findByDeletedFalse();
     }

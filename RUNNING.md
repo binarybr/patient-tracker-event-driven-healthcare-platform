@@ -75,27 +75,49 @@ docker compose down -v           # ALSO wipe MySQL + Redis data (fresh DB next s
 
 ---
 
+## Front-end (web UI)
+
+The React/TypeScript web UI lives in a **separate repo**
+(`patient-tracker-microservices-ui`) and, by default, runs as its **own** Docker stack — see
+that repo's README for details. In short, once the backend is up:
+
+```powershell
+# from the UI repo:
+docker compose up -d --build      # serves the UI on http://localhost:3000
+```
+
+The UI's bundled nginx reverse-proxies `/api` to this gateway, so no extra CORS setup is needed.
+
+**Optional single-run (everything in one command).** To bring the UI up *together* with the
+backend, uncomment the `ui` service near the bottom of
+[docker-compose.yml](docker-compose.yml) and then run `docker compose up -d --build` from this
+folder — it builds the UI image from the UI repo and starts it on `:3000` alongside the backend.
+This is off by default so the two stacks stay independent.
+
+---
+
 ## Ports
 
 | Component | Host port | In-container | Notes |
-|---|---|---|---|
-| API Gateway | **8080** | 8080 | All client traffic enters here |
-| auth-service | 8081 | 8081 | |
-| patient-service | 8082 | 8082 | |
-| doctor-service | 8083 | 8083 | |
-| case-service | 8084 | 8084 | |
-| appointment-service | 8085 | 8085 | |
-| notification-service | 8086 | 8086 | |
-| service-registry (Eureka) | 8761 | 8761 | |
-| **MySQL** | **3307** | 3306 | ⚠️ host port remapped — see note below |
-| Redis | 6379 | 6379 | |
-| Kafka (host listener) | 9092 | 9092 | in-network brokers use `kafka:29092` |
-| Zookeeper | 2181 | 2181 | |
-| Kafka UI | 8090 | 8080 | |
+|---|-----------|---|---|
+| API Gateway | **8080**  | 8080 | All client traffic enters here |
+| auth-service | 8081      | 8081 | |
+| patient-service | 8082      | 8082 | |
+| doctor-service | 8083      | 8083 | |
+| case-service | 8084      | 8084 | |
+| appointment-service | 8085      | 8085 | |
+| notification-service | 8086      | 8086 | |
+| service-registry (Eureka) | 8761      | 8761 | |
+| **MySQL** | **3308**  | 3306 | ⚠️ host port remapped — see note below |
+| Redis | 6379      | 6379 | |
+| Kafka (host listener) | 9092      | 9092 | in-network brokers use `kafka:29092` |
+| Zookeeper | 2181      | 2181 | |
+| Kafka UI | 8090      | 8080 | |
+| Web UI (separate stack) | 3000      | 80 | React app + nginx; proxies `/api` to the gateway |
 
-> ⚠️ **MySQL host port is 3307.** It is mapped `3307:3306` in [docker-compose.yml](docker-compose.yml)
+> ⚠️ **MySQL host port is 3308.** It is mapped `3308:3306` in [docker-compose.yml](docker-compose.yml)
 > so it won't collide with a MySQL already installed on your machine. Connect host tools to
-> `localhost:3307` (user `root`, password `binary777Code`). Services *inside* the Docker
+> `localhost:3308` (user `root`, password `binary777Code`). Services *inside* the Docker
 > network still talk to `mysql:3306`, so application config is unaffected.
 
 ---
@@ -114,10 +136,10 @@ docker compose up -d mysql redis kafka zookeeper service-registry
 
 Each service reads its dependencies from environment variables with sensible localhost
 defaults (see each `application.yml`). When running locally, MySQL is reached on the host port
-**3307**, so override the datasource URL. For example, for `auth-service`:
+**3308**, so override the datasource URL. For example, for `auth-service`:
 
 ```powershell
-$env:SPRING_DATASOURCE_URL  = "jdbc:mysql://localhost:3307/auth_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true"
+$env:SPRING_DATASOURCE_URL  = "jdbc:mysql://localhost:3308/auth_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true"
 $env:SPRING_DATASOURCE_USERNAME = "root"
 $env:SPRING_DATASOURCE_PASSWORD = "binary777Code"
 $env:SPRING_REDIS_HOST = "localhost"
@@ -155,7 +177,7 @@ Each module produces a runnable Spring Boot jar under its own `target/`.
 To connect a SQL client:
 
 ```
-Host: localhost   Port: 3307   User: root   Password: binary777Code
+Host: localhost   Port: 3308   User: root   Password: binary777Code
 ```
 
 ---
@@ -179,7 +201,7 @@ SMTP server such as **MailHog** on port 1025 and the messages will land in its i
 ## Troubleshooting
 
 **`bind: ... port 3306 ... only one usage of each socket address`**
-A MySQL is already running on your host. The container's host port is already remapped to 3307,
+A MySQL is already running on your host. The container's host port is already remapped to 3308,
 so this shouldn't recur — but if you changed it back, either remap again or stop the local
 MySQL service (`Stop-Service MySQL80`).
 

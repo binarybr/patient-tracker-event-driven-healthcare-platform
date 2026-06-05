@@ -75,6 +75,22 @@ Content-Type: application/json
 PATCH {{gateway}}/api/admin/doctors/{{doctorId}}/approve
 Authorization: Bearer {{accessToken}}
 
+### Admin: list ALL doctors incl. soft-deleted (ADMIN)
+GET {{gateway}}/api/admin/doctors
+Authorization: Bearer {{accessToken}}
+
+### Admin: soft-delete / restore / hard-delete a doctor (ADMIN)
+DELETE {{gateway}}/api/admin/doctors/{{doctorId}}/soft
+Authorization: Bearer {{accessToken}}
+
+###
+PATCH {{gateway}}/api/admin/doctors/{{doctorId}}/restore
+Authorization: Bearer {{accessToken}}
+
+###
+DELETE {{gateway}}/api/admin/doctors/{{doctorId}}/hard
+Authorization: Bearer {{accessToken}}
+
 ### List approved doctors
 GET {{gateway}}/api/doctors/approved
 Authorization: Bearer {{accessToken}}
@@ -102,12 +118,28 @@ Content-Type: application/json
 
 > {% client.global.set("patientId", response.body.id); %}
 
-### List patients (ADMIN or DOCTOR)
+### List patients (ADMIN or DOCTOR) — active only
 GET {{gateway}}/api/patients
 Authorization: Bearer {{accessToken}}
 
 ### List patients (paged)
 GET {{gateway}}/api/patients/paged?page=0&size=10&sort=name,asc
+Authorization: Bearer {{accessToken}}
+
+### Admin: list ALL patients incl. soft-deleted (ADMIN)
+GET {{gateway}}/api/admin/patients
+Authorization: Bearer {{accessToken}}
+
+### Admin: soft-delete / restore / hard-delete a patient (ADMIN)
+DELETE {{gateway}}/api/admin/patients/{{patientId}}/soft
+Authorization: Bearer {{accessToken}}
+
+###
+PATCH {{gateway}}/api/admin/patients/{{patientId}}/restore
+Authorization: Bearer {{accessToken}}
+
+###
+DELETE {{gateway}}/api/admin/patients/{{patientId}}/hard
 Authorization: Bearer {{accessToken}}
 
 ############################################################
