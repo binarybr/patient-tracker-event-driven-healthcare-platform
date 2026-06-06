@@ -4,6 +4,9 @@ target/
 !**/src/main/**/target/
 !**/src/test/**/target/
 
+# Local secrets for production compose (keep .env.prod.example tracked)
+.env
+
 ### STS ###
 .apt_generated
 .classpath
