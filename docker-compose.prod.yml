@@ -1,0 +1,236 @@
+# Production single-host stack (e.g. one AWS EC2 instance).
+#
+# Runs the WHOLE system — infra + 8 backend services + the React UI — on one host.
+# Differences from the dev docker-compose.yml:
+#   • Only the UI (port 80) is published; DB/Redis/Kafka/services stay on the internal
+#     network and are NOT reachable from outside (smaller attack surface / security group).
+#   • Secrets come from a .env file (MYSQL_ROOT_PASSWORD, APP_JWT_SECRET) — never hardcoded.
+#   • restart: unless-stopped on everything so the stack survives reboots/crashes.
+#   • The UI's nginx proxies /api to the in-network gateway (api-gateway:8080), so there is
+#     no CORS and nothing depends on host port publishing.
+#
+# Expected on-host layout (the UI repo is a sibling of this one):
+#   <parent>/patient-tracker-microservices/      <- this repo (run compose from here)
+#   <parent>/patient-tracker-microservices-ui/   <- the React UI repo
+#
+# Usage:  cp .env.prod.example .env  &&  edit .env  &&  ./deploy/deploy.sh
+# Sizing: this is ~13 containers + 8 JVMs — use ≥ 8 GB RAM (e.g. t3.large) or add swap.
+
+services:
+
+  # ── Infrastructure (internal only) ───────────────────────────────────────
+  mysql:
+    image: mysql:8.0
+    container_name: pt-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?set MYSQL_ROOT_PASSWORD in .env}
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./init-db.sql:/docker-entrypoint-initdb.d/init-db.sql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7.2-alpine
+    container_name: pt-redis
+    restart: unless-stopped
+    command: redis-server --appendonly yes
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.6.0
+    container_name: pt-zookeeper
+    restart: unless-stopped
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+
+  kafka:
+    image: confluentinc/cp-kafka:7.6.0
+    container_name: pt-kafka
+    restart: unless-stopped
+    depends_on:
+      - zookeeper
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      # Only the in-network listener is needed in production (no host clients).
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:29092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+    healthcheck:
+      test: ["CMD", "kafka-broker-api-versions", "--bootstrap-server", "kafka:29092"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+
+  # ── Platform services ────────────────────────────────────────────────────
+  service-registry:
+    build: ./service-registry
+    image: pt/service-registry
+    container_name: pt-service-registry
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O - http://localhost:8761/actuator/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 8
+
+  api-gateway:
+    build: ./api-gateway
+    image: pt/api-gateway
+    container_name: pt-api-gateway
+    restart: unless-stopped
+    environment:
+      EUREKA_CLIENT_SERVICE_URL_DEFAULTZONE: http://service-registry:8761/eureka/
+      SPRING_REDIS_HOST: redis
+      APP_JWT_SECRET: ${APP_JWT_SECRET:?set APP_JWT_SECRET in .env}
+    depends_on:
+      - service-registry
+      - redis
+
+  # ── Business services ─────────────────────────────────────────────────────
+  auth-service:
+    build: ./auth-service
+    image: pt/auth-service
+    container_name: pt-auth-service
+    restart: unless-stopped
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/auth_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      SPRING_REDIS_HOST: redis
+      EUREKA_CLIENT_SERVICE_URL_DEFAULTZONE: http://service-registry:8761/eureka/
+      APP_JWT_SECRET: ${APP_JWT_SECRET}
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      service-registry:
+        condition: service_healthy
+
+  patient-service:
+    build: ./patient-service
+    image: pt/patient-service
+    container_name: pt-patient-service
+    restart: unless-stopped
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/patient_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      SPRING_REDIS_HOST: redis
+      EUREKA_CLIENT_SERVICE_URL_DEFAULTZONE: http://service-registry:8761/eureka/
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      service-registry:
+        condition: service_healthy
+
+  doctor-service:
+    build: ./doctor-service
+    image: pt/doctor-service
+    container_name: pt-doctor-service
+    restart: unless-stopped
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/doctor_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      SPRING_REDIS_HOST: redis
+      EUREKA_CLIENT_SERVICE_URL_DEFAULTZONE: http://service-registry:8761/eureka/
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      service-registry:
+        condition: service_healthy
+
+  case-service:
+    build: ./case-service
+    image: pt/case-service
+    container_name: pt-case-service
+    restart: unless-stopped
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/case_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      EUREKA_CLIENT_SERVICE_URL_DEFAULTZONE: http://service-registry:8761/eureka/
+    depends_on:
+      mysql:
+        condition: service_healthy
+      service-registry:
+        condition: service_healthy
+
+  appointment-service:
+    build: ./appointment-service
+    image: pt/appointment-service
+    container_name: pt-appointment-service
+    restart: unless-stopped
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/appointment_db?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      SPRING_REDIS_HOST: redis
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      EUREKA_CLIENT_SERVICE_URL_DEFAULTZONE: http://service-registry:8761/eureka/
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      service-registry:
+        condition: service_healthy
+
+  notification-service:
+    build: ./notification-service
+    image: pt/notification-service
+    container_name: pt-notification-service
+    restart: unless-stopped
+    environment:
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      # Point at a real SMTP server to actually deliver mail (e.g. SES SMTP); the
+      # defaults just log attempts. Override via .env if desired.
+      SPRING_MAIL_HOST: ${SMTP_HOST:-localhost}
+      SPRING_MAIL_PORT: ${SMTP_PORT:-1025}
+      EUREKA_CLIENT_SERVICE_URL_DEFAULTZONE: http://service-registry:8761/eureka/
+    depends_on:
+      kafka:
+        condition: service_healthy
+      service-registry:
+        condition: service_healthy
+
+  # ── Front-end (the only publicly exposed service) ─────────────────────────
+  ui:
+    build:
+      context: ../patient-tracker-microservices-ui
+      args:
+        # In-network proxy: the UI's nginx forwards /api to the gateway directly.
+        API_PROXY_TARGET: http://api-gateway:8080
+    image: pt/ui
+    container_name: pt-ui
+    restart: unless-stopped
+    ports:
+      - "80:80"          # add "443:443" + TLS termination (or front with an ALB/Caddy) for HTTPS
+    depends_on:
+      - api-gateway
+
+volumes:
+  mysql_data:
+  redis_data:
