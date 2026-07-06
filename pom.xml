@@ -4,10 +4,10 @@
     <modelVersion>4.0.0</modelVersion>
 
     <groupId>com.patienttracker</groupId>
-    <artifactId>patient-tracker-microservices</artifactId>
+    <artifactId>patient-tracker-event-driven-healthcare-platform</artifactId>
     <version>2.0.0</version>
     <packaging>pom</packaging>
-    <name>patient-tracker-microservices</name>
+    <name>patient-tracker-event-driven-healthcare-platform</name>
     <description>Patient Tracker System – Microservices Architecture</description>
 
     <modules>

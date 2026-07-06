@@ -10,8 +10,8 @@
 #     no CORS and nothing depends on host port publishing.
 #
 # Expected on-host layout (the UI repo is a sibling of this one):
-#   <parent>/patient-tracker-microservices/      <- this repo (run compose from here)
-#   <parent>/patient-tracker-microservices-ui/   <- the React UI repo
+#   <parent>/patient-tracker-event-driven-healthcare-platform/      <- this repo (run compose from here)
+#   <parent>/patient-tracker-event-driven-healthcare-platform-ui/   <- the React UI repo
 #
 # Usage:  cp .env.prod.example .env  &&  edit .env  &&  ./deploy/deploy.sh
 # Sizing: this is ~13 containers + 8 JVMs — use ≥ 8 GB RAM (e.g. t3.large) or add swap.
@@ -219,7 +219,7 @@ services:
   # ── Front-end (the only publicly exposed service) ─────────────────────────
   ui:
     build:
-      context: ../patient-tracker-microservices-ui
+      context: ../patient-tracker-event-driven-healthcare-platform-ui
       args:
         # In-network proxy: the UI's nginx forwards /api to the gateway directly.
         API_PROXY_TARGET: http://api-gateway:8080
